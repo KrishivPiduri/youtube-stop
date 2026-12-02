@@ -1,4 +1,43 @@
-﻿#reading-list-panel {
+﻿button.rl-save-recommendation {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  margin: 0 0 0 8px;
+  flex: 0 0 auto;
+  vertical-align: middle;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(15, 15, 15, .92);
+  color: #fff;
+  padding: 7px 10px;
+  font-family: "YouTube Sans", "Roboto", Arial, sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+}
+h3:has(> button.rl-save-recommendation) {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+h3:has(> button.rl-save-recommendation) > a { flex: 1 1 auto; min-width: 0; }
+button.rl-save-recommendation:hover { background: #3ea6ff; color: #111; }
+button.rl-save-recommendation:disabled { background: #294a33; color: #c8efcf; cursor: default; }
+
+#reading-list-panel.rl-home-panel {
+  position: fixed;
+  top: 80px;
+  right: 16px;
+  z-index: 2200;
+  width: min(360px, calc(100vw - 32px));
+  max-height: calc(100vh - 96px);
+}
+#reading-list-panel.rl-home-panel .rl-scroll {
+  max-height: calc(100vh - 164px);
+}
+
+#reading-list-panel {
   --rl-radius: 14px;
   margin: 0 0 16px;
   border: 1px solid #353535;

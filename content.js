@@ -9,6 +9,16 @@ function isExtensionContextError(error) {
     return /Extension context invalidated|context invalidated|Could not establish connection|Receiving end does not exist|message channel closed/i.test(message);
 }
 
+function getReadingListMount() {
+    if (location.pathname === "/watch" || location.pathname.startsWith("/watch/")) {
+        return document.querySelector("#secondary-inner") || null;
+    }
+    if (location.pathname === "/") {
+        return document.body;
+    }
+    return null;
+}
+
 function reloadPageAfterExtensionError(error) {
     if (!isExtensionContextError(error)) return false;
     try {
@@ -50,6 +60,7 @@ async function loadItems() {
         }));
     }
     renderPanel();
+    scanRecommendations();
 }
 
 function formatDeadline(value) {
@@ -74,6 +85,113 @@ function getYouTubeThumbnail(item) {
         } catch (_) {}
     }
     return item.videoId ? `https://i.ytimg.com/vi/${item.videoId}/hqdefault.jpg` : "";
+}
+
+function getRecommendationData(container) {
+    const link = container.querySelector('a[href*="/watch?v="]');
+    if (!link) return null;
+
+    let url;
+    try { url = new URL(link.getAttribute("href"), location.origin); }
+    catch (_) { return null; }
+
+    const videoId = url.searchParams.get("v") || "";
+    if (!videoId) return null;
+
+    const heading = container.querySelector("h3[title], .ytLockupMetadataViewModelTitle");
+    const title = heading?.getAttribute("title") || heading?.textContent?.trim() || "YouTube video";
+
+    const channelLink = container.querySelector('a[href^="/@"]');
+    const channel = channelLink?.textContent?.trim() || "YouTube";
+
+    const thumbnail = container.querySelector(".ytThumbnailViewModelImage img")?.getAttribute("src")
+        || `https://i.ytimg.com/vi/${videoId}/hq720.jpg`;
+
+    return {
+        type: "video",
+        title,
+        url: `${location.origin}/watch?v=${videoId}`,
+        deadline: "",
+        metadata: channel,
+        thumbnail,
+        videoId,
+        categoryId: ""
+    };
+}
+
+async function saveRecommendation(data, button) {
+    try {
+        const result = await chrome.storage.local.get([STORAGE_KEY, CATEGORY_KEY]);
+        const items = result[STORAGE_KEY] || [];
+        if (items.some(item => item.videoId === data.videoId || item.url === data.url)) {
+            button.textContent = "Saved";
+            button.disabled = true;
+            return;
+        }
+
+        const categories = result[CATEGORY_KEY] || [];
+        const rootItems = items.filter(item => !item.categoryId);
+        const rootCategories = categories.filter(category => !category.parentId);
+        const nextOrder = items.reduce((max, item) => Math.max(max, Number.isFinite(item.order) ? item.order : -1), -1) + 1;
+        const siblingOrder = Math.max(
+            -1,
+            ...rootItems.map(item => Number.isFinite(item.siblingOrder) ? item.siblingOrder : -1),
+            ...rootCategories.map(category => Number.isFinite(category.siblingOrder) ? category.siblingOrder : -1)
+        ) + 1;
+
+        items.push({
+            id: crypto.randomUUID(),
+            createdAt: Date.now(),
+            order: nextOrder,
+            siblingOrder,
+            ...data
+        });
+        await chrome.storage.local.set({ [STORAGE_KEY]: items });
+        button.textContent = "Saved";
+        button.disabled = true;
+    } catch (error) {
+        if (!reloadPageAfterExtensionError(error)) console.warn("Could not add YouTube recommendation:", error);
+    }
+}
+
+function scanRecommendations() {
+    const containers = document.querySelectorAll("ytd-rich-item-renderer, yt-lockup-view-model");
+    containers.forEach(container => {
+        if (container.matches("yt-lockup-view-model") && container.closest("ytd-rich-item-renderer")) return;
+
+        const data = getRecommendationData(container);
+        if (!data) return;
+
+        const host = container.querySelector(".ytLockupViewModelHost") || container;
+        const titleContainer = container.querySelector("h3.ytLockupMetadataViewModelHeadingReset")
+            || container.querySelector("h3[title]")
+            || container.querySelector(".ytLockupMetadataViewModelTextContainer")
+            || container.querySelector(".ytLockupMetadataViewModelHeadingReset")
+            || host;
+
+        container.querySelectorAll("button.rl-save-recommendation").forEach(existing => {
+            if (existing.parentElement !== titleContainer) existing.remove();
+        });
+
+        let button = titleContainer.querySelector("button.rl-save-recommendation");
+        if (!button) {
+            button = document.createElement("button");
+            button.type = "button";
+            button.className = "rl-save-recommendation";
+            button.textContent = "Add";
+            button.addEventListener("click", event => {
+                event.preventDefault();
+                event.stopPropagation();
+                void saveRecommendation(data, button);
+            });
+            titleContainer.appendChild(button);
+        }
+
+        if (currentItems.some(item => item.videoId === data.videoId || item.url === data.url)) {
+            button.textContent = "Saved";
+            button.disabled = true;
+        }
+    });
 }
 
 function createCard(item) {
@@ -155,13 +273,21 @@ function createCard(item) {
 }
 
 function renderPanel() {
-    const sidebar = document.querySelector("#secondary-inner");
-    if (!sidebar) return;
-
+    const mount = getReadingListMount();
     let panel = document.querySelector("#reading-list-panel");
+
+    if (!mount) {
+        if (panel) panel.remove();
+        return;
+    }
+
     if (!panel) panel = document.createElement("div");
     panel.id = "reading-list-panel";
-    if (panel.parentElement !== sidebar) sidebar.prepend(panel);
+    panel.classList.toggle("rl-home-panel", location.pathname === "/");
+    if (panel.parentElement !== mount) {
+        if (location.pathname === "/") mount.appendChild(panel);
+        else mount.prepend(panel);
+    }
     panel.replaceChildren();
 
     const header = document.createElement("div");
@@ -335,9 +461,33 @@ window.addEventListener("unhandledrejection", event => {
 });
 
 loadItems();
+scanRecommendations();
+let recommendationScanQueued = false;
+function queueRecommendationScan() {
+    if (recommendationScanQueued) return;
+    recommendationScanQueued = true;
+    requestAnimationFrame(() => {
+        recommendationScanQueued = false;
+        scanRecommendations();
+    });
+}
+
 const observer = new MutationObserver(() => {
-    const sidebar = document.querySelector("#secondary-inner");
+    const mount = getReadingListMount();
     const panel = document.querySelector("#reading-list-panel");
-    if (sidebar && (!panel || panel.parentElement !== sidebar)) renderPanel();
+    if (!mount) {
+        if (panel) panel.remove();
+    } else if (!panel || panel.parentElement !== mount) {
+        renderPanel();
+    }
+    queueRecommendationScan();
 });
 observer.observe(document.documentElement, { childList: true, subtree: true });
+window.addEventListener("yt-navigate-finish", () => {
+    renderPanel();
+    queueRecommendationScan();
+});
+window.addEventListener("popstate", () => {
+    renderPanel();
+    queueRecommendationScan();
+});
