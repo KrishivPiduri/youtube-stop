@@ -1,0 +1,47 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Custom Sidebar</title>
+    <link rel="stylesheet" href="popup.css">
+    <link rel="stylesheet" href="tree_element.css">
+</head>
+<body>
+<main class="container">
+    <h1>Custom Sidebar</h1>
+    <p class="subtitle">Save articles, videos, and tasks for later.</p>
+
+    <button id="save-current-button" class="add-button save-current">Save current page</button>
+
+    <form id="item-form">
+        <select id="item-type" aria-label="Item type">
+            <option value="article">Article / paper</option>
+            <option value="video">YouTube video</option>
+            <option value="task">Task</option>
+        </select>
+        <input type="text" id="item-title" placeholder="Title" maxlength="200" required>
+        <input type="url" id="item-url" placeholder="URL (optional)">
+        <input type="datetime-local" id="item-deadline" aria-label="Deadline">
+        <select id="item-category" aria-label="Category"><option value="">Uncategorized</option></select>
+        <button type="submit" class="add-button">Add</button>
+    </form>
+
+    <div class="category-tools">
+        <h2>Categories</h2>
+        <form id="category-form">
+            <input type="text" id="category-name" placeholder="New category" maxlength="60" required>
+            <select id="category-parent" aria-label="Parent category"><option value="">Top level</option></select>
+            <button type="submit" class="add-button">Add</button>
+        </form>
+    </div>
+
+    <h2>Reading list</h2>
+    <ul id="item-list"></ul>
+    <p id="empty-message" hidden>Nothing saved yet.</p>
+</main>
+<script src="tree_element.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>

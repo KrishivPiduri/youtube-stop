@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="VcsDirectoryMappings">
+    <mapping directory="$PROJECT_DIR$" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/translation-server" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/translation-server/modules/translate" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/translation-server/modules/translate/modules/utilities" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/translation-server/modules/translate/modules/utilities/resource/schema/global" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/translation-server/modules/translators" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/translation-server/modules/utilities" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/translation-server/modules/utilities/resource/schema/global" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/translation-server/modules/zotero-schema" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/tree-element" vcs="Git" />
+  </component>
+</project>
